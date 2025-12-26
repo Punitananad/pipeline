@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📥 FETCH Stage — {{ stock.symbol }}</h1>
+    <p>Day 1: Identify strong OI activity</p>
+</div>
+
+<div class="timeline">
+    <div class="timeline-step active">
+        <div class="timeline-day">DAY 1</div>
+        <div class="timeline-name">FETCH</div>
+    </div>
+    <div class="timeline-step">
+        <div class="timeline-day">DAY 2</div>
+        <div class="timeline-name">DECODE</div>
+    </div>
+    <div class="timeline-step">
+        <div class="timeline-day">DAY 3</div>
+        <div class="timeline-name">EXECUTE</div>
+    </div>
+</div>
+
+<!-- Live Result Preview -->
+<div class="card live-result-card" id="liveResultCard" style="display: none;">
+    <div class="live-result-container">
+        <div class="live-result-main">
+            <div class="live-result-label">OI Change</div>
+            <div class="live-result-value" id="liveChangeValue">0.00%</div>
+            <div class="live-result-status" id="liveStatus">Enter OI values</div>
+        </div>
+        <div class="live-result-details">
+            <div class="live-detail">
+                <span class="live-detail-label">Previous OI</span>
+                <span class="live-detail-value" id="liveOldOI">-</span>
+            </div>
+            <div class="live-detail">
+                <span class="live-detail-label">New OI</span>
+                <span class="live-detail-value" id="liveNewOI">-</span>
+            </div>
+            <div class="live-detail">
+                <span class="live-detail-label">Difference</span>
+                <span class="live-detail-value" id="liveDiff">-</span>
+            </div>
+            <div class="live-detail">
+                <span class="live-detail-label">Required</span>
+                <span class="live-detail-value">≥ 10%</span>
+            </div>
+        </div>
+    </div>
+    <div class="live-progress-container">
+        <div class="live-progress-bar">
+            <div class="live-progress-fill" id="liveProgressFill"></div>
+            <div class="live-progress-marker" style="left: 50%;"><span>10%</span></div>
+        </div>
+        <div class="live-progress-labels">
+            <span>0%</span>
+            <span>20%</span>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="info-box">
+        <h4>🎯 What to do</h4>
+        <p>
+            Enter OI values from <strong>two consecutive trading days</strong>.<br>
+            <strong>Pass Criteria:</strong> Absolute change ≥ 10% | Direction doesn't matter
+        </p>
+    </div>
+    
+    <form method="POST">
+        <h3 style="margin-bottom: 20px; color: var(--text-secondary); font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Previous Trading Day (Yesterday)</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="oi_old_date">Date</label>
+                <input type="date" id="oi_old_date" name="oi_old_date" value="{{ yesterday }}" required>
+            </div>
+            <div class="form-group">
+                <label for="oi_old">Open Interest Value</label>
+                <input type="number" id="oi_old" name="oi_old" step="any" placeholder="e.g., 1500000" required oninput="calculateChange()">
+            </div>
+        </div>
+        
+        <h3 style="margin: 32px 0 20px; color: var(--text-secondary); font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Fetch Day (Today)</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="fetch_date">Date</label>
+                <input type="date" id="fetch_date" name="fetch_date" value="{{ today }}" required>
+            </div>
+            <div class="form-group">
+                <label for="oi_new">Open Interest Value</label>
+                <input type="number" id="oi_new" name="oi_new" step="any" placeholder="e.g., 1750000" required oninput="calculateChange()">
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 12px; margin-top: 32px;">
+            <button type="submit" class="btn btn-primary">Save & Continue →</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back</a>
+        </div>
+    </form>
+</div>
+
+<style>
+.live-result-card {
+    background: linear-gradient(135deg, rgba(30, 30, 50, 0.9), rgba(20, 20, 35, 0.95));
+    border: 2px solid var(--border);
+    margin-bottom: 24px;
+}
+.live-result-card.pass {
+    border-color: rgba(52, 211, 153, 0.5);
+    box-shadow: 0 0 30px rgba(52, 211, 153, 0.15);
+}
+.live-result-card.fail {
+    border-color: rgba(248, 113, 113, 0.5);
+    box-shadow: 0 0 30px rgba(248, 113, 113, 0.15);
+}
+.live-result-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    align-items: center;
+}
+.live-result-main {
+    text-align: center;
+    padding: 20px;
+}
+.live-result-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+.live-result-value {
+    font-size: 3.5em;
+    font-weight: 800;
+    font-family: 'Inter', monospace;
+    transition: all 0.3s ease;
+}
+.live-result-value.pass {
+    background: linear-gradient(135deg, #34d399, #10b981);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+.live-result-value.fail {
+    background: linear-gradient(135deg, #f87171, #ef4444);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+.live-result-status {
+    margin-top: 12px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-block;
+}
+.live-result-status.pass {
+    background: rgba(52, 211, 153, 0.2);
+    color: #34d399;
+}
+.live-result-status.fail {
+    background: rgba(248, 113, 113, 0.2);
+    color: #f87171;
+}
+.live-result-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.live-detail {
+    background: var(--bg-glass);
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+}
+.live-detail-label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.live-detail-value {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.live-progress-container {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+}
+.live-progress-bar {
+    height: 12px;
+    background: var(--bg-secondary);
+    border-radius: 6px;
+    position: relative;
+    overflow: visible;
+}
+.live-progress-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+    max-width: 100%;
+}
+.live-progress-fill.pass {
+    background: linear-gradient(90deg, #34d399, #10b981);
+}
+.live-progress-fill.fail {
+    background: linear-gradient(90deg, #f87171, #ef4444);
+}
+.live-progress-marker {
+    position: absolute;
+    top: -8px;
+    transform: translateX(-50%);
+    width: 2px;
+    height: 28px;
+    background: #fbbf24;
+}
+.live-progress-marker span {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #fbbf24;
+    font-weight: 600;
+}
+.live-progress-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+@media (max-width: 768px) {
+    .live-result-container { grid-template-columns: 1fr; }
+    .live-result-value { font-size: 2.5em; }
+}
+</style>
+
+<script>
+function calculateChange() {
+    const oldOI = parseFloat(document.getElementById('oi_old').value) || 0;
+    const newOI = parseFloat(document.getElementById('oi_new').value) || 0;
+    const card = document.getElementById('liveResultCard');
+    const valueEl = document.getElementById('liveChangeValue');
+    const statusEl = document.getElementById('liveStatus');
+    const progressFill = document.getElementById('liveProgressFill');
+    
+    if (oldOI > 0 && newOI > 0) {
+        card.style.display = 'block';
+        
+        const change = Math.abs((newOI - oldOI) / oldOI * 100);
+        const diff = newOI - oldOI;
+        const isPassing = change >= 10;
+        
+        // Update values
+        valueEl.textContent = change.toFixed(2) + '%';
+        document.getElementById('liveOldOI').textContent = oldOI.toLocaleString();
+        document.getElementById('liveNewOI').textContent = newOI.toLocaleString();
+        document.getElementById('liveDiff').textContent = (diff >= 0 ? '+' : '') + diff.toLocaleString();
+        
+        // Update styling
+        valueEl.className = 'live-result-value ' + (isPassing ? 'pass' : 'fail');
+        statusEl.className = 'live-result-status ' + (isPassing ? 'pass' : 'fail');
+        statusEl.textContent = isPassing ? '✓ WILL PASS — Move to DECODE' : '✗ WILL FAIL — Need ≥10%';
+        
+        card.className = 'card live-result-card ' + (isPassing ? 'pass' : 'fail');
+        
+        // Progress bar (max 20% for visualization)
+        const progressWidth = Math.min(change / 20 * 100, 100);
+        progressFill.style.width = progressWidth + '%';
+        progressFill.className = 'live-progress-fill ' + (isPassing ? 'pass' : 'fail');
+    } else if (oldOI > 0 || newOI > 0) {
+        card.style.display = 'block';
+        valueEl.textContent = '—';
+        valueEl.className = 'live-result-value';
+        statusEl.textContent = 'Enter both OI values';
+        statusEl.className = 'live-result-status';
+        card.className = 'card live-result-card';
+        progressFill.style.width = '0%';
+    } else {
+        card.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

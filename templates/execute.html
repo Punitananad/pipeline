@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>🎯 EXECUTE Stage — {{ stock.symbol }}</h1>
+    <p>Day 3: Record your trade execution</p>
+</div>
+
+<div class="timeline">
+    <div class="timeline-step done">
+        <div class="timeline-day">DAY 1</div>
+        <div class="timeline-name">FETCH ✓</div>
+        <div class="timeline-date">{{ stock.fetch_date|format_date }}</div>
+    </div>
+    <div class="timeline-step done">
+        <div class="timeline-day">DAY 2</div>
+        <div class="timeline-name">DECODE ✓</div>
+        <div class="timeline-date">{{ stock.decode_date|format_date }}</div>
+    </div>
+    <div class="timeline-step active">
+        <div class="timeline-day">DAY 3</div>
+        <div class="timeline-name">EXECUTE</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="summary-box" style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px;">
+        <h4 style="color: #34d399; margin-bottom: 16px; font-size: 14px;">✅ Strategy Validated — Ready for Trade!</h4>
+        <div class="summary-grid">
+            <div class="summary-item">
+                <div class="summary-label">Fetch Change</div>
+                <div class="summary-value" style="color: #34d399;">{{ stock.fetch_change_pct }}%</div>
+                <div class="summary-sub">{{ stock.fetch_oi_old_date|format_date }} → {{ stock.fetch_date|format_date }}</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Decode Change</div>
+                <div class="summary-value" style="color: #34d399;">{{ stock.decode_change_pct }}%</div>
+                <div class="summary-sub">{{ stock.decode_oi_day1_date|format_date }} → {{ stock.decode_date|format_date }}</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Status</div>
+                <div class="summary-value" style="color: #34d399;">VALID</div>
+                <div class="summary-sub">All criteria met</div>
+            </div>
+        </div>
+    </div>
+    
+    <form method="POST" id="executeForm">
+        <div class="form-group">
+            <label for="execute_date">Execution Date</label>
+            <input type="date" id="execute_date" name="execute_date" value="{{ today }}" required style="max-width: 300px;">
+        </div>
+        
+        <div class="form-group">
+            <label>Did you execute the trade?</label>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" id="exec_yes" name="executed" value="yes" required onchange="toggleOutcome(true)">
+                    <label for="exec_yes">✅ Yes, I traded</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="exec_no" name="executed" value="no" onchange="toggleOutcome(false)">
+                    <label for="exec_no">❌ No, I skipped</label>
+                </div>
+            </div>
+        </div>
+        
+        <div id="outcomeSection" style="display: none;">
+            <div class="form-group">
+                <label>Trade Outcome</label>
+                <div class="radio-group">
+                    <div class="radio-option">
+                        <input type="radio" id="outcome_success" name="outcome" value="successful" onchange="toggleReason(false)">
+                        <label for="outcome_success">🎉 Successful</label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" id="outcome_fail" name="outcome" value="unsuccessful" onchange="toggleReason(true)">
+                        <label for="outcome_fail">😔 Unsuccessful</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="reasonSection" style="display: none;">
+                <div class="form-group">
+                    <label for="reason">What went wrong?</label>
+                    <select id="reason" name="reason">
+                        <option value="">Select reason...</option>
+                        <option value="SL hit">Stop Loss Hit</option>
+                        <option value="Wrong read">Wrong Market Read</option>
+                        <option value="Volatility">Unexpected Volatility</option>
+                        <option value="Discipline">Discipline Issue</option>
+                        <option value="News event">News/Event Impact</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div id="notesSection" style="display: none;">
+                <div class="form-group">
+                    <label for="notes">Key Learnings (Optional)</label>
+                    <textarea id="notes" name="notes" rows="3" placeholder="What worked well? What would you do differently?"></textarea>
+                </div>
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 12px; margin-top: 32px;">
+            <button type="submit" class="btn btn-primary">Complete Pipeline ✓</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">← Back</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function toggleOutcome(show) {
+    document.getElementById('outcomeSection').style.display = show ? 'block' : 'none';
+    if (!show) {
+        document.getElementById('reasonSection').style.display = 'none';
+        document.getElementById('notesSection').style.display = 'none';
+    }
+}
+function toggleReason(showReason) {
+    document.getElementById('reasonSection').style.display = showReason ? 'block' : 'none';
+    document.getElementById('notesSection').style.display = showReason ? 'none' : 'block';
+}
+</script>
+{% endblock %}

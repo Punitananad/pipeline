@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>🔥 OI Fetcher</h1>
+    <p>Fetch Total Call OI & Put OI for multiple stocks from Sensibull</p>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <form method="POST" id="oiForm">
+        <div class="form-group">
+            <label for="symbols">Enter Stock Symbols <span id="stockCount" style="color: var(--accent-blue); font-weight: 600;"></span></label>
+            <textarea id="symbols" name="symbols" 
+                   placeholder="Paste symbols (space, comma, or newline separated)&#10;Example: BSE COFORGE DIXON GLENMARK&#10;Or: BSE, COFORGE, DIXON"
+                   style="font-size: 16px; padding: 16px; min-height: 100px; resize: vertical;"
+                   oninput="updateStockCount()">{{ symbols_input }}</textarea>
+            <small style="color: var(--text-muted); margin-top: 8px; display: block;">
+                💡 Tip: Just paste from Excel - "Instrument" word will be auto-removed, spaces converted to commas
+            </small>
+        </div>
+        <div style="display: flex; gap: 12px;">
+            <button type="submit" class="btn btn-primary">
+                🚀 Fetch OI Data
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="clearForm()">
+                🗑️ Clear
+            </button>
+        </div>
+    </form>
+</div>
+
+{% if results %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="margin: 0;">📊 OI Results</h3>
+        <span class="meta-tag">{{ results|length }} stocks fetched</span>
+    </div>
+    
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th style="text-align: right;">Total Call OI (Cr)</th>
+                    <th style="text-align: right;">Total Put OI (Cr)</th>
+                    <th style="text-align: right;">PCR</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>
+                        <strong style="font-size: 1.1em;">{{ r.symbol }}</strong>
+                    </td>
+                    {% if r.error %}
+                    <td colspan="3" style="color: #f87171;">{{ r.error }}</td>
+                    <td><span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171;">Error</span></td>
+                    {% else %}
+                    <td style="text-align: right;">
+                        <span style="color: #60a5fa; font-weight: 600;">{{ r.call_oi_cr }} Cr</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span style="color: #a78bfa; font-weight: 600;">{{ r.put_oi_cr }} Cr</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span style="font-weight: 700; {% if r.pcr > 1 %}color: #34d399;{% elif r.pcr < 0.7 %}color: #f87171;{% else %}color: #fbbf24;{% endif %}">
+                            {{ r.pcr }}
+                        </span>
+                    </td>
+                    <td><span class="badge badge-completed">✓ OK</span></td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Summary -->
+    {% set successful = results|selectattr('error', 'none')|list %}
+    {% if successful %}
+    <div class="summary-box" style="margin-top: 24px;">
+        <div class="summary-grid">
+            <div class="summary-item">
+                <div class="summary-label">Total Call OI</div>
+                <div class="summary-value" style="color: #60a5fa;">
+                    {{ successful|map(attribute='call_oi_cr')|sum|round(2) }} Cr
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Total Put OI</div>
+                <div class="summary-value" style="color: #a78bfa;">
+                    {{ successful|map(attribute='put_oi_cr')|sum|round(2) }} Cr
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Avg PCR</div>
+                <div class="summary-value" style="color: #fbbf24;">
+                    {{ (successful|map(attribute='pcr')|sum / successful|length)|round(2) }}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Save Section -->
+    <div class="save-section" style="margin-top: 24px; padding: 20px; background: var(--bg-glass); border-radius: 12px; border: 1px solid var(--border);">
+        <h4 style="margin: 0 0 12px 0;">💾 Save OI Data for Comparison</h4>
+        <div style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap;">
+            <div class="form-group" style="margin: 0; flex: 1; max-width: 200px;">
+                <label for="saveDate" style="font-size: 13px;">Select Date</label>
+                <input type="date" id="saveDate" value="{{ today }}" style="padding: 10px;">
+            </div>
+            <div class="form-group" style="margin: 0; flex: 2; min-width: 200px;">
+                <label for="saveComment" style="font-size: 13px;">Comment (e.g., Buy data, Sell data)</label>
+                <input type="text" id="saveComment" placeholder="Enter comment..." style="padding: 10px;">
+            </div>
+            <button type="button" class="btn btn-primary" onclick="saveOIData()" id="saveBtn">
+                💾 Save for This Date
+            </button>
+        </div>
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: var(--text-muted);">
+            Save this data to compare with another date later using <a href="{{ url_for('oi_compare') }}" style="color: #60a5fa;">OI Compare</a>
+        </p>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="info-box" style="margin-top: 24px;">
+    <h4>💡 How to use</h4>
+    <p>
+        Enter stock symbols separated by commas (e.g., RELIANCE, JUBLFOOD, TATASTEEL).<br>
+        The tool will fetch Total Call OI and Total Put OI from Sensibull for each symbol.<br>
+        <strong>PCR > 1</strong> = Bullish sentiment | <strong>PCR < 0.7</strong> = Bearish sentiment<br><br>
+        <strong>💾 Save & Compare:</strong> After fetching, save the data for a date, then use <a href="{{ url_for('oi_compare') }}" style="color: #60a5fa;">OI Compare</a> to see changes between dates.
+    </p>
+</div>
+
+<script>
+function clearForm() {
+    document.getElementById('symbols').value = '';
+    updateStockCount();
+}
+
+function updateStockCount() {
+    const input = document.getElementById('symbols').value;
+    // Remove "Instrument" and split by space/comma/newline
+    const cleaned = input.toUpperCase().replace(/INSTRUMENT/g, '');
+    const symbols = cleaned.split(/[,\s\n\t]+/).filter(s => s.trim().length > 0);
+    const countEl = document.getElementById('stockCount');
+    if (symbols.length > 0) {
+        countEl.textContent = `(${symbols.length} stock${symbols.length > 1 ? 's' : ''})`;
+    } else {
+        countEl.textContent = '';
+    }
+}
+
+// Initialize count on page load
+document.addEventListener('DOMContentLoaded', updateStockCount);
+
+const oiResults = {{ results|tojson if results else '[]' }};
+
+async function saveOIData() {
+    const saveDate = document.getElementById('saveDate').value;
+    const saveComment = document.getElementById('saveComment').value.trim();
+    const saveBtn = document.getElementById('saveBtn');
+    
+    if (!saveDate) {
+        alert('Please select a date');
+        return;
+    }
+    
+    if (!saveComment) {
+        alert('Please enter a comment (e.g., Buy data, Sell data)');
+        document.getElementById('saveComment').focus();
+        return;
+    }
+    
+    const validData = oiResults.filter(r => !r.error);
+    if (validData.length === 0) {
+        alert('No valid data to save');
+        return;
+    }
+    
+    saveBtn.disabled = true;
+    saveBtn.textContent = '⏳ Saving...';
+    
+    try {
+        const response = await fetch('/oi-fetcher/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                date: saveDate,
+                comment: saveComment,
+                data: validData
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            saveBtn.textContent = '✅ Saved!';
+            saveBtn.style.background = '#34d399';
+            setTimeout(() => {
+                saveBtn.textContent = '💾 Save for This Date';
+                saveBtn.style.background = '';
+                saveBtn.disabled = false;
+            }, 2000);
+        } else {
+            alert('Error saving: ' + result.error);
+            saveBtn.textContent = '💾 Save for This Date';
+            saveBtn.disabled = false;
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+        saveBtn.textContent = '💾 Save for This Date';
+        saveBtn.disabled = false;
+    }
+}
+</script>
+{% endblock %}

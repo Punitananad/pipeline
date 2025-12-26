@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📋 {{ stock.symbol }}</h1>
+    <p>Complete pipeline details</p>
+</div>
+
+<div class="timeline">
+    <div class="timeline-step {% if stock.fetch_result == 'accepted' %}done{% elif stock.fetch_result == 'rejected' %}failed{% endif %}">
+        <div class="timeline-day">DAY 1</div>
+        <div class="timeline-name">FETCH {% if stock.fetch_result == 'accepted' %}✓{% elif stock.fetch_result == 'rejected' %}✗{% endif %}</div>
+        {% if stock.fetch_date %}<div class="timeline-date">{{ stock.fetch_date|format_date }}</div>{% endif %}
+    </div>
+    <div class="timeline-step {% if stock.decode_result == 'accepted' %}done{% elif stock.decode_result == 'rejected' %}failed{% endif %}">
+        <div class="timeline-day">DAY 2</div>
+        <div class="timeline-name">DECODE {% if stock.decode_result == 'accepted' %}✓{% elif stock.decode_result == 'rejected' %}✗{% endif %}</div>
+        {% if stock.decode_date %}<div class="timeline-date">{{ stock.decode_date|format_date }}</div>{% endif %}
+    </div>
+    <div class="timeline-step {% if stock.stage == 'completed' %}done{% endif %}">
+        <div class="timeline-day">DAY 3</div>
+        <div class="timeline-name">EXECUTE {% if stock.stage == 'completed' %}✓{% endif %}</div>
+        {% if stock.execute_date %}<div class="timeline-date">{{ stock.execute_date|format_date }}</div>{% endif %}
+    </div>
+</div>
+
+<!-- Fetch Stage -->
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">📥</span> Fetch Stage
+        </h3>
+        {% if stock.fetch_result %}
+        <span class="badge {% if stock.fetch_result == 'accepted' %}badge-completed{% else %}badge-terminated{% endif %}">
+            {{ stock.fetch_result|upper }}
+        </span>
+        {% endif %}
+    </div>
+    
+    {% if stock.fetch_oi_old %}
+    <div class="detail-grid">
+        <div class="detail-row">
+            <span class="detail-label">Previous OI ({{ stock.fetch_oi_old_date|format_date }})</span>
+            <span class="detail-value">{{ stock.fetch_oi_old|format_number }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Fetch OI ({{ stock.fetch_date|format_date }})</span>
+            <span class="detail-value">{{ stock.fetch_oi_new|format_number }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Absolute Change</span>
+            <span class="detail-value oi-change {% if stock.fetch_result == 'accepted' %}success{% else %}fail{% endif %}" style="font-size: 1.5em;">
+                {{ stock.fetch_change_pct }}%
+            </span>
+        </div>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted);">No data</p>
+    {% endif %}
+</div>
+
+<!-- Decode Stage -->
+{% if stock.decode_oi_day1 or stock.stage in ['decode', 'execute', 'completed'] %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">🔍</span> Decode Stage
+        </h3>
+        {% if stock.decode_result %}
+        <span class="badge {% if stock.decode_result == 'accepted' %}badge-completed{% else %}badge-terminated{% endif %}">
+            {{ stock.decode_result|upper }}
+        </span>
+        {% endif %}
+    </div>
+    
+    {% if stock.decode_oi_day1 %}
+    <div class="detail-grid">
+        <div class="detail-row">
+            <span class="detail-label">Day-1 OI ({{ stock.decode_oi_day1_date|format_date }})</span>
+            <span class="detail-value">{{ stock.decode_oi_day1|format_number }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Day-2 OI ({{ stock.decode_date|format_date }})</span>
+            <span class="detail-value">{{ stock.decode_oi_day2|format_number }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Absolute Change</span>
+            <span class="detail-value oi-change {% if stock.decode_result == 'accepted' %}success{% else %}fail{% endif %}" style="font-size: 1.5em;">
+                {{ stock.decode_change_pct }}%
+            </span>
+        </div>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted);">Waiting for data...</p>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Execute Stage -->
+{% if stock.stage == 'completed' %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 24px;">🎯</span> Execute Stage
+        </h3>
+        <span class="badge badge-completed">COMPLETED</span>
+    </div>
+    
+    <div class="detail-grid">
+        <div class="detail-row">
+            <span class="detail-label">Execution Date</span>
+            <span class="detail-value">{{ stock.execute_date|format_date }}</span>
+        </div>
+        <div class="detail-row">
+            <span class="detail-label">Trade Executed</span>
+            <span class="detail-value">{{ 'Yes' if stock.trade_executed else 'No (Skipped)' }}</span>
+        </div>
+        {% if stock.trade_executed %}
+        <div class="detail-row">
+            <span class="detail-label">Outcome</span>
+            <span class="detail-value" style="color: {% if stock.trade_outcome == 'successful' %}#34d399{% else %}#f87171{% endif %};">
+                {% if stock.trade_outcome == 'successful' %}🎉 Successful{% else %}😔 Unsuccessful{% endif %}
+            </span>
+        </div>
+        {% if stock.trade_reason %}
+        <div class="detail-row">
+            <span class="detail-label">Reason</span>
+            <span class="detail-value">{{ stock.trade_reason }}</span>
+        </div>
+        {% endif %}
+        {% if stock.trade_notes %}
+        <div class="detail-row">
+            <span class="detail-label">Notes</span>
+            <span class="detail-value">{{ stock.trade_notes }}</span>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div style="display: flex; gap: 12px; margin-top: 24px;">
+    <a href="{{ url_for('history') }}" class="btn btn-secondary">← Back to History</a>
+    <form action="{{ url_for('delete_stock', stock_id=stock.id) }}" method="POST" style="display: inline;">
+        <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this record permanently?')">🗑️ Delete</button>
+    </form>
+</div>
+{% endblock %}

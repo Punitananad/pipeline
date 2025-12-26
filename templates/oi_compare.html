@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📊 OI Compare</h1>
+    <p>Compare saved OI data with live data from Sensibull</p>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <form method="POST" id="compareForm">
+        <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: end;">
+            <div class="form-group" style="margin: 0;">
+                <label for="batch_id">📅 Saved Batch (Historical)</label>
+                <select id="batch_id" name="batch_id" required style="padding: 14px;">
+                    <option value="">Select a saved batch...</option>
+                    {% for b in batches %}
+                    <option value="{{ b.id }}" {% if selected_batch and b.id == selected_batch.id %}selected{% endif %}>
+                        {{ b.snapshot_date.strftime('%d %b %Y') }} - {{ b.comment or 'No comment' }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="text-align: center; padding-bottom: 8px;">
+                <span style="font-size: 24px;">→</span>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label>🔴 Live Data (Today)</label>
+                <div style="padding: 14px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; color: var(--text-primary);">
+                    {{ live_date.strftime('%d %b %Y') }} ({{ live_date.strftime('%A') }})
+                    <span class="live-badge">LIVE</span>
+                </div>
+            </div>
+        </div>
+        <div style="margin-top: 20px;">
+            <button type="submit" class="btn btn-primary">
+                🔍 Compare with Live Data
+            </button>
+        </div>
+    </form>
+</div>
+
+{% if batches %}
+<div class="info-box" style="margin-bottom: 24px;">
+    <h4>📆 Quick Select Batch</h4>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+        {% for b in batches %}
+        <span class="date-chip {% if selected_batch and b.id == selected_batch.id %}active{% endif %}" 
+              onclick="selectBatch('{{ b.id }}')"
+              style="cursor: pointer;">
+            {{ b.snapshot_date.strftime('%d %b') }} - {{ b.comment or 'No comment' }}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if error_msg %}
+<div class="card" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3);">
+    <p style="color: #f87171; margin: 0;">⚠️ {{ error_msg }}</p>
+</div>
+{% endif %}
+
+{% if results %}
+<!-- Filter Buttons -->
+<div class="card" style="margin-bottom: 24px;">
+    <h4 style="margin: 0 0 16px 0;">🔍 Filter Results</h4>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <button type="button" class="btn filter-btn active" id="filterAll" onclick="applyFilter('all')">
+            📋 All Results
+        </button>
+        <button type="button" class="btn filter-btn" id="filterFetch" onclick="applyFilter('fetch')">
+            🎯 FETCH (≥10% change)
+        </button>
+        <button type="button" class="btn filter-btn" id="filterDecode" onclick="applyFilter('decode')">
+            🔒 DECODE (≤5% change)
+        </button>
+    </div>
+    <p id="filterInfo" style="margin: 12px 0 0 0; font-size: 13px; color: var(--text-muted);"></p>
+</div>
+
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div>
+            <h3 style="margin: 0;">
+                📈 {{ selected_batch.snapshot_date.strftime('%d %b %Y') }} 
+                <span style="color: var(--text-muted);">vs</span> 
+                <span style="color: #34d399;">Live</span>
+            </h3>
+            <p style="margin: 4px 0 0 0; color: var(--accent-blue);">📝 {{ selected_batch.comment or 'No comment' }}</p>
+        </div>
+        <span class="meta-tag" id="resultCount">{{ results|selectattr('error', 'undefined')|list|length }} symbols</span>
+    </div>
+    
+    <div class="table-container">
+        <table id="resultsTable">
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th style="text-align: right;">Saved Call</th>
+                    <th style="text-align: right;">Live Call</th>
+                    <th style="text-align: right;">Call Δ%</th>
+                    <th style="text-align: right;">Saved Put</th>
+                    <th style="text-align: right;">Live Put</th>
+                    <th style="text-align: right;">Put Δ%</th>
+                    <th style="text-align: right;">Total Δ%</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                {% if not r.error %}
+                <tr class="result-row" 
+                    data-call-change="{{ r.call_change_pct|abs }}"
+                    data-put-change="{{ r.put_change_pct|abs }}"
+                    data-total-change="{{ r.total_change_pct|abs }}"
+                    data-symbol="{{ r.symbol }}">
+                    <td><strong style="font-size: 1.1em;">{{ r.symbol }}</strong></td>
+                    <td style="text-align: right; color: var(--text-muted);">{{ r.saved_call_oi }} Cr</td>
+                    <td style="text-align: right; color: #60a5fa;">{{ r.live_call_oi }} Cr</td>
+                    <td style="text-align: right;">
+                        <span class="change-badge {% if r.call_change_pct > 0 %}change-up{% elif r.call_change_pct < 0 %}change-down{% else %}change-neutral{% endif %}">
+                            {% if r.call_change_pct > 0 %}+{% endif %}{{ r.call_change_pct }}%
+                        </span>
+                    </td>
+                    <td style="text-align: right; color: var(--text-muted);">{{ r.saved_put_oi }} Cr</td>
+                    <td style="text-align: right; color: #a78bfa;">{{ r.live_put_oi }} Cr</td>
+                    <td style="text-align: right;">
+                        <span class="change-badge {% if r.put_change_pct > 0 %}change-up{% elif r.put_change_pct < 0 %}change-down{% else %}change-neutral{% endif %}">
+                            {% if r.put_change_pct > 0 %}+{% endif %}{{ r.put_change_pct }}%
+                        </span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span class="change-badge change-total {% if r.total_change_pct > 0 %}change-up{% elif r.total_change_pct < 0 %}change-down{% else %}change-neutral{% endif %}">
+                            {% if r.total_change_pct > 0 %}+{% endif %}{{ r.total_change_pct }}%
+                        </span>
+                    </td>
+                    <td class="status-cell">
+                        {% set max_change = [r.call_change_pct|abs, r.put_change_pct|abs]|max %}
+                        {% if max_change >= 10 %}
+                        <span class="badge badge-fetch">FETCH ✓</span>
+                        {% elif max_change <= 5 %}
+                        <span class="badge badge-decode">DECODE ✓</span>
+                        {% else %}
+                        <span class="badge badge-terminated">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Save to Pipeline Section -->
+    <div style="margin-top: 24px; padding: 20px; background: var(--bg-glass); border-radius: 12px; border: 1px solid var(--border);">
+        <h4 style="margin: 0 0 16px 0;">🚀 Save to Pipeline (History)</h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="save-box" style="padding: 16px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 10px;">
+                <h5 style="margin: 0 0 12px 0; color: #60a5fa;">📥 FETCH Stage</h5>
+                <input type="date" id="fetchDate" value="{{ live_date.isoformat() }}" style="width: 100%; padding: 8px; margin-bottom: 8px;">
+                <button class="btn btn-primary btn-sm" style="width: 100%; background: #60a5fa;" onclick="saveToPipeline('fetch')">
+                    Save for FETCH
+                </button>
+            </div>
+            <div class="save-box" style="padding: 16px; background: rgba(167, 139, 250, 0.1); border: 1px solid rgba(167, 139, 250, 0.3); border-radius: 10px;">
+                <h5 style="margin: 0 0 12px 0; color: #a78bfa;">🔍 DECODE Stage</h5>
+                <input type="date" id="decodeDate" value="{{ live_date.isoformat() }}" style="width: 100%; padding: 8px; margin-bottom: 8px;">
+                <button class="btn btn-primary btn-sm" style="width: 100%; background: #a78bfa;" onclick="saveToPipeline('decode')">
+                    Save for DECODE
+                </button>
+            </div>
+            <div class="save-box" style="padding: 16px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: 10px;">
+                <h5 style="margin: 0 0 12px 0; color: #34d399;">✅ EXECUTE Stage</h5>
+                <input type="date" id="executeDate" value="{{ live_date.isoformat() }}" style="width: 100%; padding: 8px; margin-bottom: 8px;">
+                <button class="btn btn-primary btn-sm" style="width: 100%; background: #34d399;" onclick="saveToPipeline('execute')">
+                    Save for EXECUTE
+                </button>
+            </div>
+        </div>
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: var(--text-muted);" id="pipelineInfo">
+            💡 Use filters above to select stocks, then save to the appropriate stage
+        </p>
+    </div>
+</div>
+{% elif not batches %}
+<div class="card card-glass">
+    <div class="empty-state">
+        <div class="empty-state-icon">📅</div>
+        <h3>No saved OI data yet</h3>
+        <p>Use <a href="{{ url_for('oi_fetcher') }}" style="color: #60a5fa;">OI Fetcher</a> to fetch and save OI data first</p>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.live-badge {
+    display: inline-block; background: #ef4444; color: white;
+    font-size: 10px; font-weight: 700; padding: 2px 8px;
+    border-radius: 10px; margin-left: 8px; animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+.change-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+.change-up { background: rgba(52, 211, 153, 0.15); color: #34d399; }
+.change-down { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+.change-neutral { background: rgba(107, 114, 128, 0.15); color: #9ca3af; }
+.change-total { font-weight: 700; }
+.date-chip { display: inline-block; padding: 6px 14px; background: var(--bg-glass); border: 1px solid var(--border); border-radius: 20px; font-size: 13px; color: var(--text-secondary); transition: all 0.2s; cursor: pointer; }
+.date-chip:hover { background: rgba(99, 102, 241, 0.1); border-color: rgba(99, 102, 241, 0.3); color: var(--text-primary); }
+.date-chip.active { background: var(--accent-blue); border-color: var(--accent-blue); color: white; }
+.filter-btn { background: var(--bg-glass); border: 1px solid var(--border); color: var(--text-secondary); }
+.filter-btn:hover { background: rgba(99, 102, 241, 0.1); border-color: rgba(99, 102, 241, 0.3); }
+.filter-btn.active { background: var(--accent-blue); border-color: var(--accent-blue); color: white; }
+.result-row.hidden { display: none; }
+.result-row.highlight-fetch { background: rgba(59, 130, 246, 0.1); }
+.result-row.highlight-decode { background: rgba(139, 92, 246, 0.1); }
+</style>
+
+<script>
+function selectBatch(batchId) {
+    document.getElementById('batch_id').value = batchId;
+    document.getElementById('compareForm').submit();
+}
+
+let currentFilter = 'all';
+
+function applyFilter(filter) {
+    currentFilter = filter;
+    const rows = document.querySelectorAll('.result-row');
+    let visibleCount = 0, fetchCount = 0, decodeCount = 0;
+    
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('filter' + filter.charAt(0).toUpperCase() + filter.slice(1)).classList.add('active');
+    
+    rows.forEach(row => {
+        const callChange = parseFloat(row.dataset.callChange) || 0;
+        const putChange = parseFloat(row.dataset.putChange) || 0;
+        const maxChange = Math.max(callChange, putChange);
+        
+        row.classList.remove('hidden', 'highlight-fetch', 'highlight-decode');
+        
+        if (maxChange >= 10) fetchCount++;
+        if (maxChange <= 5) decodeCount++;
+        
+        if (filter === 'all') {
+            visibleCount++;
+        } else if (filter === 'fetch') {
+            if (maxChange >= 10) { visibleCount++; row.classList.add('highlight-fetch'); }
+            else { row.classList.add('hidden'); }
+        } else if (filter === 'decode') {
+            if (maxChange <= 5) { visibleCount++; row.classList.add('highlight-decode'); }
+            else { row.classList.add('hidden'); }
+        }
+    });
+    
+    document.getElementById('resultCount').textContent = visibleCount + ' symbols';
+    
+    const filterInfo = document.getElementById('filterInfo');
+    if (filter === 'all') {
+        filterInfo.textContent = `Total: ${rows.length} | FETCH eligible (≥10%): ${fetchCount} | DECODE eligible (≤5%): ${decodeCount}`;
+    } else if (filter === 'fetch') {
+        filterInfo.innerHTML = `<span style="color: #60a5fa;">Showing ${fetchCount} stocks with ≥10% change - eligible for FETCH stage</span>`;
+    } else if (filter === 'decode') {
+        filterInfo.innerHTML = `<span style="color: #a78bfa;">Showing ${decodeCount} stocks with ≤5% change - eligible for DECODE stage</span>`;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => applyFilter('all'));
+
+async function saveToPipeline(stage) {
+    const dateInput = document.getElementById(stage + 'Date');
+    const pipelineDate = dateInput.value;
+    const visibleRows = document.querySelectorAll('.result-row:not(.hidden)');
+    const symbols = Array.from(visibleRows).map(r => r.dataset.symbol).filter(s => s);
+    
+    if (symbols.length === 0) { 
+        alert('No stocks to save. Apply a filter first or make sure results are visible.'); 
+        return; 
+    }
+    if (!pipelineDate) { 
+        alert('Please select a date'); 
+        return; 
+    }
+    
+    if (!confirm(`Save ${symbols.length} stocks to ${stage.toUpperCase()} stage for ${pipelineDate}?`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/save-to-pipeline', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stage: stage, date: pipelineDate, symbols: symbols })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert(`✅ Saved ${result.saved} stocks to ${stage.toUpperCase()} stage!\n\nGo to History page to see them.`);
+        } else {
+            alert('Error: ' + result.error);
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

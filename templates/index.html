@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📈 Active Pipeline</h1>
+    <p>Track your stocks through the 3-day OI strategy</p>
+</div>
+
+<!-- FETCH Stage -->
+<div class="stage-section">
+    <div class="stage-header">
+        <div class="stage-icon fetch">📥</div>
+        <div>
+            <div class="stage-title">FETCH Stage</div>
+            <div class="stage-subtitle">Day 1 — Identify strong OI activity (≥10% change)</div>
+        </div>
+        <div class="stage-count">{{ fetch_stocks|length }} waiting</div>
+    </div>
+    
+    {% if fetch_stocks %}
+        {% for stock in fetch_stocks %}
+        <div class="card">
+            <div class="stock-card">
+                <div>
+                    <div class="stock-symbol">{{ stock.symbol }}</div>
+                    <div class="stock-meta">
+                        <span class="meta-tag">📅 Added <strong>{{ stock.created_at.strftime('%d %b %Y') }}</strong></span>
+                        <span class="badge badge-fetch">Awaiting Data</span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <a href="{{ url_for('fetch_stage', stock_id=stock.id) }}" class="btn btn-primary">Enter Data →</a>
+                    <form action="{{ url_for('delete_stock', stock_id=stock.id) }}" method="POST" style="display: inline;">
+                        <button type="submit" class="btn btn-secondary btn-icon" onclick="return confirm('Delete?')">🗑️</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card card-glass">
+            <div class="empty-state">
+                <div class="empty-state-icon">📭</div>
+                <h3>No stocks in FETCH stage</h3>
+                <p>Add a new stock to start tracking</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- DECODE Stage -->
+<div class="stage-section">
+    <div class="stage-header">
+        <div class="stage-icon decode">🔍</div>
+        <div>
+            <div class="stage-title">DECODE Stage</div>
+            <div class="stage-subtitle">Day 2 — Check position stability (≤5% change)</div>
+        </div>
+        <div class="stage-count">{{ decode_stocks|length }} waiting</div>
+    </div>
+    
+    {% if decode_stocks %}
+        {% for stock in decode_stocks %}
+        <div class="card">
+            <div class="stock-card">
+                <div>
+                    <div class="stock-symbol">{{ stock.symbol }}</div>
+                    <div class="stock-meta">
+                        <span class="meta-tag">📅 Fetch <strong>{{ stock.fetch_date|format_date }}</strong></span>
+                        <span class="meta-tag">📊 Change <strong style="color: #34d399;">{{ stock.fetch_change_pct }}%</strong></span>
+                        <span class="badge badge-decode">Ready for Decode</span>
+                    </div>
+                </div>
+                <a href="{{ url_for('decode_stage', stock_id=stock.id) }}" class="btn btn-primary">Enter Data →</a>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card card-glass">
+            <div class="empty-state">
+                <div class="empty-state-icon">⏳</div>
+                <h3>No stocks in DECODE stage</h3>
+                <p>Stocks move here after passing FETCH</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- EXECUTE Stage -->
+<div class="stage-section">
+    <div class="stage-header">
+        <div class="stage-icon execute">🎯</div>
+        <div>
+            <div class="stage-title">EXECUTE Stage</div>
+            <div class="stage-subtitle">Day 3 — Strategy validated, ready for trade</div>
+        </div>
+        <div class="stage-count">{{ execute_stocks|length }} ready</div>
+    </div>
+    
+    {% if execute_stocks %}
+        {% for stock in execute_stocks %}
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.3);">
+            <div class="stock-card">
+                <div>
+                    <div class="stock-symbol">{{ stock.symbol }} <span style="color: #34d399; font-size: 0.6em;">✓ VALIDATED</span></div>
+                    <div class="stock-meta">
+                        <span class="meta-tag">📅 Fetch <strong>{{ stock.fetch_date|format_date }}</strong></span>
+                        <span class="meta-tag">📅 Decode <strong>{{ stock.decode_date|format_date }}</strong></span>
+                        <span class="meta-tag">📊 F: <strong>{{ stock.fetch_change_pct }}%</strong></span>
+                        <span class="meta-tag">📊 D: <strong>{{ stock.decode_change_pct }}%</strong></span>
+                    </div>
+                </div>
+                <a href="{{ url_for('execute_stage', stock_id=stock.id) }}" class="btn btn-primary">Record Trade →</a>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card card-glass">
+            <div class="empty-state">
+                <div class="empty-state-icon">🎯</div>
+                <h3>No stocks ready for EXECUTION</h3>
+                <p>Stocks move here after passing DECODE</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+{% if not fetch_stocks and not decode_stocks and not execute_stocks %}
+<div style="text-align: center; padding: 60px 0;">
+    <div style="font-size: 64px; margin-bottom: 24px;">🚀</div>
+    <h2 style="margin-bottom: 12px;">Start Your Trading Journey</h2>
+    <p style="color: var(--text-muted); margin-bottom: 32px;">Add your first stock to begin the 3-day OI strategy pipeline</p>
+    <a href="{{ url_for('new_stock') }}" class="btn btn-primary" style="padding: 16px 32px; font-size: 16px;">+ Add First Stock</a>
+</div>
+{% endif %}
+{% endblock %}

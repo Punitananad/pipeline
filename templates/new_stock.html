@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>➕ Add New Stock</h1>
+    <p>Start tracking a stock through the 3-day OI pipeline</p>
+</div>
+
+<div class="card">
+    <form method="POST">
+        <div class="form-group">
+            <label for="symbol">Stock Symbol</label>
+            <input type="text" id="symbol" name="symbol" placeholder="e.g., RELIANCE, NIFTY, BANKNIFTY" required autofocus style="font-size: 20px; text-transform: uppercase; letter-spacing: 1px;">
+        </div>
+        
+        <div class="info-box">
+            <h4>📋 How the 3-Day Pipeline Works</h4>
+            <p>
+                <strong>Day 1 (FETCH):</strong> Enter OI data from 2 consecutive days. If absolute change ≥ 10% → proceed to DECODE<br><br>
+                <strong>Day 2 (DECODE):</strong> Enter new OI data. If absolute change ≤ 5% → positions are stable → proceed to EXECUTE<br><br>
+                <strong>Day 3 (EXECUTE):</strong> Record whether you traded and the outcome. Build your trading journal.
+            </p>
+        </div>
+        
+        <div style="display: flex; gap: 12px;">
+            <button type="submit" class="btn btn-primary">Start Pipeline →</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

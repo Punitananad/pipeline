@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📅 OI History</h1>
+    <p>View all saved OI data by batch</p>
+</div>
+
+<!-- Batch Selector -->
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; gap: 16px; align-items: end; flex-wrap: wrap;">
+        <div class="form-group" style="margin: 0; min-width: 300px;">
+            <label>Select Batch</label>
+            <select id="batchSelect" onchange="loadBatch(this.value)" style="padding: 12px;">
+                {% if not batches %}
+                <option value="">No saved data</option>
+                {% else %}
+                {% for b in batches %}
+                <option value="{{ b.id }}" {% if selected_batch and b.id == selected_batch.id %}selected{% endif %}>
+                    {{ b.snapshot_date.strftime('%d %b %Y') }} - {{ b.comment or 'No comment' }}
+                </option>
+                {% endfor %}
+                {% endif %}
+            </select>
+        </div>
+        {% if selected_batch %}
+        <button class="btn btn-danger btn-sm" onclick="deleteBatch({{ selected_batch.id }})">
+            🗑️ Delete This Batch
+        </button>
+        {% endif %}
+        <a href="{{ url_for('oi_compare') }}" class="btn btn-primary btn-sm" style="margin-left: auto;">
+            📊 Compare Dates
+        </a>
+    </div>
+</div>
+
+<!-- All Batches Quick View -->
+{% if batches %}
+<div class="info-box" style="margin-bottom: 24px;">
+    <h4>📆 All Batches ({{ batches|length }} total)</h4>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+        {% for b in batches %}
+        <span class="date-chip {% if selected_batch and b.id == selected_batch.id %}active{% endif %}" 
+              onclick="loadBatch('{{ b.id }}')"
+              style="cursor: pointer;">
+            {{ b.snapshot_date.strftime('%d %b') }} - {{ b.comment or 'No comment' }}
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- OI Data Table -->
+{% if snapshots %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div>
+            <h3 style="margin: 0;">📊 {{ selected_batch.snapshot_date.strftime('%d %b %Y') }}</h3>
+            <p style="margin: 8px 0 0 0; color: var(--accent-blue); font-weight: 600;">📝 {{ selected_batch.comment or 'No comment' }}</p>
+        </div>
+        <span class="meta-tag">{{ snapshots|length }} stocks</span>
+    </div>
+    
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Symbol</th>
+                    <th style="text-align: right;">Total Call OI (Cr)</th>
+                    <th style="text-align: right;">Total Put OI (Cr)</th>
+                    <th style="text-align: right;">Total OI (Cr)</th>
+                    <th style="text-align: right;">PCR</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in snapshots %}
+                <tr>
+                    <td><strong style="font-size: 1.1em;">{{ s.symbol }}</strong></td>
+                    <td style="text-align: right;">
+                        <span style="color: #60a5fa; font-weight: 600;">{{ (s.total_call_oi / 10000000)|round(2) }} Cr</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span style="color: #a78bfa; font-weight: 600;">{{ (s.total_put_oi / 10000000)|round(2) }} Cr</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span style="color: #fbbf24; font-weight: 600;">{{ ((s.total_call_oi + s.total_put_oi) / 10000000)|round(2) }} Cr</span>
+                    </td>
+                    <td style="text-align: right;">
+                        <span style="font-weight: 700; {% if s.pcr > 1 %}color: #34d399;{% elif s.pcr < 0.7 %}color: #f87171;{% else %}color: #fbbf24;{% endif %}">
+                            {{ s.pcr }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Summary -->
+    <div class="summary-box" style="margin-top: 24px;">
+        <div class="summary-grid">
+            <div class="summary-item">
+                <div class="summary-label">Total Call OI</div>
+                <div class="summary-value" style="color: #60a5fa;">
+                    {{ (snapshots|map(attribute='total_call_oi')|sum / 10000000)|round(2) }} Cr
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Total Put OI</div>
+                <div class="summary-value" style="color: #a78bfa;">
+                    {{ (snapshots|map(attribute='total_put_oi')|sum / 10000000)|round(2) }} Cr
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Avg PCR</div>
+                <div class="summary-value" style="color: #fbbf24;">
+                    {{ (snapshots|map(attribute='pcr')|sum / snapshots|length)|round(2) }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% elif batches %}
+<div class="card card-glass">
+    <div class="empty-state">
+        <div class="empty-state-icon">📊</div>
+        <h3>Select a batch to view OI data</h3>
+    </div>
+</div>
+{% else %}
+<div class="card card-glass">
+    <div class="empty-state">
+        <div class="empty-state-icon">📅</div>
+        <h3>No saved OI data yet</h3>
+        <p>Use <a href="{{ url_for('oi_fetcher') }}" style="color: #60a5fa;">OI Fetcher</a> to fetch and save OI data</p>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.date-chip {
+    display: inline-block;
+    padding: 6px 14px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+}
+.date-chip:hover {
+    background: rgba(99, 102, 241, 0.1);
+    border-color: rgba(99, 102, 241, 0.3);
+    color: var(--text-primary);
+}
+.date-chip.active {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: white;
+}
+</style>
+
+<script>
+function loadBatch(batchId) {
+    if (batchId) {
+        window.location.href = '/oi-history?batch=' + batchId;
+    }
+}
+
+async function deleteBatch(batchId) {
+    if (!confirm('Delete this batch? This cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/oi-history/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batch_id: batchId })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            window.location.href = '/oi-history';
+        } else {
+            alert('Error: ' + result.error);
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

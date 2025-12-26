@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+    <h1>📅 Date History</h1>
+    <p>Click a date to see stocks</p>
+    <button class="btn btn-danger" onclick="deleteAll()" style="margin-top: 12px;">🗑 Delete All History</button>
+</div>
+
+<!-- Three Columns: Fetch, Decode, Execute -->
+<div class="date-columns">
+    <div class="date-column">
+        <div class="column-header" style="background: #60a5fa;">FETCH</div>
+        <div class="date-list">
+            {% for d in fetch_dates %}
+            <div class="date-row">
+                <a href="{{ url_for('history') }}?stage=fetch&date={{ d.date }}" 
+                   class="date-item {% if selected_stage == 'fetch' and selected_date == d.date %}active{% endif %}">
+                    {{ d.date|format_date }} <span class="count">({{ d.count }})</span>
+                </a>
+                <button class="date-delete" onclick="deleteByDate('fetch', '{{ d.date }}', {{ d.count }})">🗑</button>
+            </div>
+            {% else %}
+            <div class="empty-msg">No dates</div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="date-column">
+        <div class="column-header" style="background: #a78bfa;">DECODE</div>
+        <div class="date-list">
+            {% for d in decode_dates %}
+            <div class="date-row">
+                <a href="{{ url_for('history') }}?stage=decode&date={{ d.date }}" 
+                   class="date-item {% if selected_stage == 'decode' and selected_date == d.date %}active{% endif %}">
+                    {{ d.date|format_date }} <span class="count">({{ d.count }})</span>
+                </a>
+                <button class="date-delete" onclick="deleteByDate('decode', '{{ d.date }}', {{ d.count }})">🗑</button>
+            </div>
+            {% else %}
+            <div class="empty-msg">No dates</div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="date-column">
+        <div class="column-header" style="background: #34d399;">EXECUTE</div>
+        <div class="date-list">
+            {% for d in execute_dates %}
+            <div class="date-row">
+                <a href="{{ url_for('history') }}?stage=execute&date={{ d.date }}" 
+                   class="date-item {% if selected_stage == 'execute' and selected_date == d.date %}active{% endif %}">
+                    {{ d.date|format_date }} <span class="count">({{ d.count }})</span>
+                </a>
+                <button class="date-delete" onclick="deleteByDate('execute', '{{ d.date }}', {{ d.count }})">🗑</button>
+            </div>
+            {% else %}
+            <div class="empty-msg">No dates</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Stocks for Selected Date -->
+{% if selected_stocks %}
+<div class="card" style="margin-top: 24px;">
+    <h3 style="margin-bottom: 16px;">
+        {{ selected_stage|upper }} - {{ selected_date|format_date }}
+    </h3>
+    <div class="stock-list">
+        {% for stock in selected_stocks %}
+        <div class="stock-item">
+            <span class="stock-symbol">{{ stock.symbol }}</span>
+            {% if selected_stage == 'fetch' %}
+                <span class="stock-pct {% if stock.fetch_result == 'accepted' %}green{% else %}red{% endif %}">
+                    {{ stock.fetch_change_pct }}%
+                </span>
+                <span class="stock-status">{{ stock.fetch_result or 'pending' }}</span>
+            {% elif selected_stage == 'decode' %}
+                <span class="stock-pct {% if stock.decode_result == 'accepted' %}green{% else %}red{% endif %}">
+                    {{ stock.decode_change_pct }}%
+                </span>
+                <span class="stock-status">{{ stock.decode_result or 'pending' }}</span>
+            {% else %}
+                <span class="stock-outcome">
+                    {% if stock.trade_outcome == 'successful' %}🎉 Success
+                    {% elif stock.trade_outcome == 'unsuccessful' %}😔 Failed
+                    {% elif stock.trade_executed == false %}Skipped
+                    {% else %}—{% endif %}
+                </span>
+            {% endif %}
+            <a href="{{ url_for('stock_detail', stock_id=stock.id) }}" class="btn btn-secondary btn-sm">View</a>
+            <form action="{{ url_for('delete_stock', stock_id=stock.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete {{ stock.symbol }}?')">
+                <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% elif selected_stage %}
+<div class="card" style="margin-top: 24px; text-align: center; padding: 40px;">
+    <p style="color: var(--text-muted);">No stocks found for this date</p>
+</div>
+{% endif %}
+
+<style>
+.date-columns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+.date-column {
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    overflow: hidden;
+}
+.column-header {
+    padding: 12px 16px;
+    font-weight: 600;
+    text-align: center;
+    color: white;
+}
+.date-list {
+    padding: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+.date-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+.date-item {
+    display: flex;
+    justify-content: space-between;
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: background 0.2s;
+}
+.date-delete {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    opacity: 0.5;
+    transition: opacity 0.2s;
+}
+.date-delete:hover {
+    opacity: 1;
+}
+.date-item:hover {
+    background: var(--bg-glass);
+}
+.date-item.active {
+    background: var(--primary);
+    color: white;
+}
+.date-item .count {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.date-item.active .count {
+    color: rgba(255,255,255,0.8);
+}
+.empty-msg {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-muted);
+}
+.stock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.stock-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    border-radius: 8px;
+}
+.stock-symbol {
+    font-weight: 600;
+    font-size: 1.1em;
+    min-width: 100px;
+}
+.stock-pct {
+    font-weight: 600;
+    min-width: 60px;
+}
+.stock-pct.green { color: #34d399; }
+.stock-pct.red { color: #f87171; }
+.stock-status {
+    color: var(--text-muted);
+    text-transform: capitalize;
+    flex: 1;
+}
+.stock-outcome {
+    flex: 1;
+}
+.btn-danger {
+    background: #f87171;
+    color: white;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.btn-danger:hover {
+    background: #ef4444;
+}
+@media (max-width: 768px) {
+    .date-columns { grid-template-columns: 1fr; }
+}
+</style>
+
+<script>
+function deleteByDate(stage, date, count) {
+    if (confirm(`Delete all ${count} stocks from ${stage.toUpperCase()} on this date?`)) {
+        fetch('/history/delete-by-date', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({stage: stage, date: date})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+
+function deleteAll() {
+    if (confirm('⚠️ Delete ALL history data? This cannot be undone!')) {
+        if (confirm('Are you sure? This will remove all completed and terminated stocks.')) {
+            fetch('/history/delete-all', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`Deleted ${data.deleted} stocks. Starting fresh!`);
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            });
+        }
+    }
+}
+</script>
+{% endblock %}
